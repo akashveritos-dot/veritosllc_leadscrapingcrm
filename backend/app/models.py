@@ -191,3 +191,24 @@ class AuditLog(Base):
     ip = Column(String(64))
     user_agent = Column(String(400))
     request_id = Column(String(36))
+
+
+# --- Stage 3: CRM work lives here, never in the imported tables -------------------------------------------------------
+class LeadState(Base):
+    """One row per lead once anyone changes it; no row means status 'new', unassigned."""
+    __tablename__ = 'lead_states'
+    lead_id = Column(Integer, ForeignKey('leads.id'), primary_key=True, autoincrement=False)
+    status = Column(String(20), nullable=False, default='new', index=True)
+    assigned_to = Column(Integer, ForeignKey('users.id'), index=True)
+    updated_at = Column(DT)
+    updated_by = Column(Integer, ForeignKey('users.id'))
+
+
+class LeadNote(Base):
+    """Append-only for the app (SELECT, INSERT grants only)."""
+    __tablename__ = 'lead_notes'
+    id = Column(Integer, primary_key=True)
+    lead_id = Column(Integer, ForeignKey('leads.id'), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    body = Column(Text, nullable=False)
+    created_at = Column(DT, nullable=False, default=utcnow)

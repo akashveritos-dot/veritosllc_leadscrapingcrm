@@ -14,7 +14,7 @@ USER = 'veritos_app'
 HOSTS = ('localhost', '127.0.0.1')
 # Stage 1 import tables are read-only for the app: new CRM data goes in separate tables, never over imported values.
 STAGE1 = ('imported_leads', 'import_runs', 'sources', 'companies', 'contacts', 'discoveries', 'field_provenance', 'leads', 'emails')
-LIMITED = {'audit_log': 'SELECT, INSERT', 'alembic_version': 'SELECT', **{t: 'SELECT' for t in STAGE1}}
+LIMITED = {'audit_log': 'SELECT, INSERT', 'lead_notes': 'SELECT, INSERT', 'alembic_version': 'SELECT', **{t: 'SELECT' for t in STAGE1}}
 FULL = 'SELECT, INSERT, UPDATE, DELETE'
 
 owner = make_url(config.env('MIGRATION_DATABASE_URL'))

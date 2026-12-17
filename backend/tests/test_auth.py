@@ -364,6 +364,7 @@ def test_real_app_db_user_is_restricted():
         for q in ('UPDATE audit_log SET action=action WHERE 1=0', 'DELETE FROM audit_log WHERE 1=0', 'UPDATE imported_leads SET score=score WHERE 1=0',
                   'TRUNCATE TABLE audit_log', 'DROP TRIGGER audit_log_no_update', 'ALTER TABLE users ADD COLUMN x INT', 'DROP TABLE leads',
                   'SELECT COUNT(*) FROM crm_veritosllc_leads.florida_leads',
+                  'UPDATE lead_notes SET body=body WHERE 1=0', 'DELETE FROM lead_notes WHERE 1=0',
                   *[f'{verb} {t} {tail}' for t in ('companies', 'contacts', 'leads', 'emails', 'sources', 'discoveries', 'field_provenance',
                                                    'imported_leads', 'import_runs')
                     for verb, tail in (('UPDATE', 'SET id=id WHERE 1=0'), ('DELETE FROM', 'WHERE 1=0'),
