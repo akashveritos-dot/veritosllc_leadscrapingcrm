@@ -72,60 +72,73 @@ SORTS = {'score': Lead.score, 'company': Company.name, 'city': Company.city, 'in
          'first_found': Lead.first_found_at, 'status': status_col}
 
 
-@router.get('')
-def list_leads(ctx: Ctx = Depends(require('leads.read')), s: Session = Depends(get_db),
-               q: str | None = Query(None, max_length=200), group: list[str] = Query([]), industry: list[str] = Query([]),
-               city: list[str] = Query([]), strength: list[str] = Query([]), status: list[str] = Query([]),
-               list_: Literal['top600', 'overflow'] | None = Query(None, alias='list'),
-               assigned: str | None = Query(None, pattern=r'^(me|none|\d+)$'),
-               email: Literal['has', 'none'] | None = None, website: Literal['checked', 'none_found'] | None = None,
-               owner: Literal['named', 'none'] | None = None,
-               min_score: int | None = Query(None, ge=0, le=100), max_score: int | None = Query(None, ge=0, le=100),
-               sort: Literal['score', 'company', 'city', 'industry', 'first_found', 'status'] = 'score',
-               dir: Literal['asc', 'desc'] = 'desc', page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=100)):
-    if any(len(v) > 100 for v in (group, industry, city, strength, status)):
+class Filters:
+    """Query-string filters shared by the lead list, the CSV export and the agent."""
+    def __init__(self, q: str | None = Query(None, max_length=200), group: list[str] = Query([]), industry: list[str] = Query([]),
+                 city: list[str] = Query([]), strength: list[str] = Query([]), status: list[str] = Query([]),
+                 list: Literal['top600', 'overflow'] | None = Query(None), assigned: str | None = Query(None, pattern=r'^(me|none|\d+)$'),
+                 email: Literal['has', 'none'] | None = None, website: Literal['checked', 'none_found'] | None = None,
+                 owner: Literal['named', 'none'] | None = None, min_score: int | None = Query(None, ge=0, le=100),
+                 max_score: int | None = Query(None, ge=0, le=100)):
+        self.q, self.group, self.industry, self.city, self.strength, self.status = q, group, industry, city, strength, status
+        self.list_, self.assigned, self.email, self.website, self.owner = list, assigned, email, website, owner
+        self.min_score, self.max_score = min_score, max_score
+
+
+def filtered(s: Session, ctx: Ctx, f: Filters):
+    """SELECT lead ids matching the filters (joined to companies and lead_states)."""
+    if any(len(v) > 100 for v in (f.group, f.industry, f.city, f.strength, f.status)):
         raise HTTPException(422, 'too_many_filter_values')
     base = select(Lead.id).join(Company, Company.id == Lead.company_id).outerjoin(LeadState, LeadState.lead_id == Lead.id)
     w = []
-    if q and q.strip():
-        t = like(q.strip())
+    if f.q and f.q.strip():
+        t = like(f.q.strip())
         w.append(or_(Company.name.like(t), Company.city.like(t), Company.industry.like(t), Company.phone.like(t),
                      exists().where(Contact.company_id == Company.id, or_(Contact.name.like(t), Contact.email.like(t)))))
-    if group:
-        found = industries_in(s, group)
+    if f.group:
+        found = industries_in(s, f.group)
         match = Company.industry.in_([i for i in found if i is not None] or ['\0'])
         w.append(or_(match, Company.industry.is_(None)) if None in found else match)
-    if industry:
-        w.append(Company.industry.in_(industry))
-    if city:
-        w.append(Company.city.in_(city))
-    if strength:
-        w.append(Lead.strength.in_(strength))
-    if status:
-        w.append(status_col.in_(status))
-    if list_:
-        w.append(Lead.list_name == list_)
-    if assigned == 'me':
+    if f.industry:
+        w.append(Company.industry.in_(f.industry))
+    if f.city:
+        w.append(Company.city.in_(f.city))
+    if f.strength:
+        w.append(Lead.strength.in_(f.strength))
+    if f.status:
+        w.append(status_col.in_(f.status))
+    if f.list_:
+        w.append(Lead.list_name == f.list_)
+    if f.assigned == 'me':
         w.append(LeadState.assigned_to == ctx.user.id)
-    elif assigned == 'none':
+    elif f.assigned == 'none':
         w.append(LeadState.assigned_to.is_(None))
-    elif assigned:
-        w.append(LeadState.assigned_to == int(assigned))
-    if email:
-        w.append(has_email if email == 'has' else ~has_email)
-    if website:
-        w.append(Company.website_status == website)
-    if owner:
-        w.append(has_owner if owner == 'named' else ~has_owner)
-    if min_score is not None:
-        w.append(Lead.score >= min_score)
-    if max_score is not None:
-        w.append(Lead.score <= max_score)
-    if w:
-        base = base.where(and_(*w))
+    elif f.assigned:
+        w.append(LeadState.assigned_to == int(f.assigned))
+    if f.email:
+        w.append(has_email if f.email == 'has' else ~has_email)
+    if f.website:
+        w.append(Company.website_status == f.website)
+    if f.owner:
+        w.append(has_owner if f.owner == 'named' else ~has_owner)
+    if f.min_score is not None:
+        w.append(Lead.score >= f.min_score)
+    if f.max_score is not None:
+        w.append(Lead.score <= f.max_score)
+    return base.where(and_(*w)) if w else base
+
+
+def ordered(base, sort: str, dir: str):
+    return base.order_by((desc if dir == 'desc' else asc)(SORTS[sort]), Lead.id)
+
+
+@router.get('')
+def list_leads(ctx: Ctx = Depends(require('leads.read')), s: Session = Depends(get_db), f: Filters = Depends(),
+               sort: Literal['score', 'company', 'city', 'industry', 'first_found', 'status'] = 'score',
+               dir: Literal['asc', 'desc'] = 'desc', page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=100)):
+    base = filtered(s, ctx, f)
     total = s.scalar(select(func.count()).select_from(base.subquery()))
-    order = (desc if dir == 'desc' else asc)(SORTS[sort])
-    ids = [i for (i,) in s.execute(base.order_by(order, Lead.id).limit(page_size).offset((page - 1) * page_size))]
+    ids = [i for (i,) in s.execute(ordered(base, sort, dir).limit(page_size).offset((page - 1) * page_size))]
     return {'items': rows_for(s, ids), 'total': total, 'page': page, 'page_size': page_size}
 
 

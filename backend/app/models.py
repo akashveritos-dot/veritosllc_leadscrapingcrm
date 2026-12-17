@@ -212,3 +212,100 @@ class LeadNote(Base):
     user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
     body = Column(Text, nullable=False)
     created_at = Column(DT, nullable=False, default=utcnow)
+
+
+# --- Stages 4-9 ---------------------------------------------------------------------------------------------------------
+class AppSetting(Base):
+    __tablename__ = 'app_settings'
+    key = Column(String(60), primary_key=True)
+    value_json = Column(Text, nullable=False)
+    updated_at = Column(DT, nullable=False, default=utcnow)
+    updated_by = Column(Integer, ForeignKey('users.id'))
+
+
+class LeadScore(Base):
+    """CRM score (separate from the imported baseline score in leads.score)."""
+    __tablename__ = 'lead_scores'
+    lead_id = Column(Integer, ForeignKey('leads.id'), primary_key=True, autoincrement=False)
+    score = Column(Integer, nullable=False); strength = Column(String(20), nullable=False)
+    breakdown_json = Column(Text, nullable=False)
+    scored_at = Column(DT, nullable=False, default=utcnow)
+
+
+class Task(Base):
+    __tablename__ = 'tasks'
+    id = Column(Integer, primary_key=True)
+    lead_id = Column(Integer, ForeignKey('leads.id'), nullable=False, index=True)
+    title = Column(String(300), nullable=False)
+    kind = Column(String(20), nullable=False, default='follow_up')
+    due_at = Column(DT, nullable=False, index=True)
+    done_at = Column(DT)
+    assigned_to = Column(Integer, ForeignKey('users.id'), index=True)
+    created_by = Column(Integer, ForeignKey('users.id'), nullable=False)
+    created_at = Column(DT, nullable=False, default=utcnow)
+
+
+class Communication(Base):
+    __tablename__ = 'communications'
+    id = Column(Integer, primary_key=True)
+    lead_id = Column(Integer, ForeignKey('leads.id'), nullable=False, index=True)
+    kind = Column(String(20), nullable=False); direction = Column(String(5), nullable=False)
+    subject = Column(String(300)); body = Column(Text)
+    at = Column(DT, nullable=False, default=utcnow)
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+
+
+class AiProvider(Base):
+    __tablename__ = 'ai_providers'
+    id = Column(Integer, primary_key=True)
+    kind = Column(String(30), nullable=False); label = Column(String(100), nullable=False)
+    model = Column(String(100), nullable=False); base_url = Column(String(300))
+    key_encrypted = Column(Text, nullable=False); key_hint = Column(String(10), nullable=False)
+    is_default = Column(Boolean, nullable=False, default=False)
+    created_at = Column(DT, nullable=False, default=utcnow)
+
+
+class AgentRun(Base):
+    __tablename__ = 'agent_runs'
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False, index=True)
+    prompt = Column(Text, nullable=False)
+    status = Column(String(10), nullable=False); mode = Column(String(10), nullable=False)
+    answer = Column(Text)
+    steps_json = Column(Text); leads_json = Column(Text); proposals_json = Column(Text)
+    created_at = Column(DT, nullable=False, default=utcnow)
+
+
+class Draft(Base):
+    __tablename__ = 'drafts'
+    id = Column(Integer, primary_key=True)
+    lead_id = Column(Integer, ForeignKey('leads.id'), nullable=False, index=True)
+    to_email = Column(String(320)); subject = Column(Text, nullable=False); body = Column(Text, nullable=False)
+    mode = Column(String(30), nullable=False); status = Column(String(20), nullable=False, default='draft', index=True)
+    generated_by = Column(String(10), nullable=False); facts_json = Column(Text)
+    created_by = Column(Integer, ForeignKey('users.id'), nullable=False)
+    approved_by = Column(Integer, ForeignKey('users.id'))
+    created_at = Column(DT, nullable=False, default=utcnow)
+    updated_at = Column(DT, nullable=False, default=utcnow, onupdate=utcnow)
+
+
+class ResearchRun(Base):
+    __tablename__ = 'research_runs'
+    id = Column(Integer, primary_key=True)
+    lead_id = Column(Integer, ForeignKey('leads.id'), nullable=False, index=True)
+    url = Column(String(500), nullable=False); status = Column(String(10), nullable=False); error = Column(String(300))
+    result_json = Column(Text)
+    at = Column(DT, nullable=False, default=utcnow)
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+
+
+class Prospect(Base):
+    __tablename__ = 'prospects'
+    id = Column(Integer, primary_key=True)
+    osm_id = Column(String(30), nullable=False, unique=True)
+    name = Column(String(300), nullable=False); category = Column(String(60), nullable=False); city = Column(String(120))
+    phone = Column(String(60)); email = Column(String(320)); website = Column(String(500)); address = Column(Text)
+    source_url = Column(String(300))
+    status = Column(String(10), nullable=False, default='new', index=True)
+    duplicate_of_lead = Column(Integer, ForeignKey('leads.id'))
+    found_at = Column(DT, nullable=False, default=utcnow)

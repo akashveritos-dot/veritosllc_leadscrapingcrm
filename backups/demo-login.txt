@@ -1,0 +1,4 @@
+URL: http://localhost:5173
+Email: admin@veritos.local
+Temporary password: rcu4S9LkbFHaAHrp
+(You must choose a new password at first sign-in, then delete this file.)

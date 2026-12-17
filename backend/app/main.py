@@ -1,7 +1,7 @@
 import json, uuid
 from fastapi import Depends, FastAPI, Request
 from sqlalchemy import text
-from . import config, routes_admin, routes_auth, routes_leads
+from . import config, routes_admin, routes_auth, routes_leads, routes_crm, routes_email
 from .auth import Ctx, current, require
 from .db import engine
 
@@ -10,6 +10,8 @@ app = FastAPI(title='Veritos CRM API', docs_url='/api/docs' if dev else None, re
 app.include_router(routes_auth.router)
 app.include_router(routes_admin.router)
 app.include_router(routes_leads.router)
+app.include_router(routes_crm.router)
+app.include_router(routes_email.router)
 
 
 @app.middleware('http')

@@ -16,6 +16,7 @@ PERMISSIONS = {
     'leads.read': ROLES, 'leads.write': ('admin', 'manager', 'sales'), 'leads.assign': ('admin', 'manager'),
     'emails.approve_send': ('admin', 'manager'), 'import.read': ('admin', 'manager'), 'audit.read': ('admin', 'manager'),
     'users.manage': ('admin',), 'settings.manage': ('admin',),
+    'ai.use': ('admin', 'manager', 'sales'), 'prospects.run': ('admin', 'manager'), 'export.data': ('admin', 'manager'),
 }
 
 
