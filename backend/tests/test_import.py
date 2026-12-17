@@ -90,8 +90,10 @@ def test_timestamps_are_batch_not_exact(imported):
 def test_api(imported):
     from app.main import app
     cl = TestClient(app)
-    assert cl.get('/api/health').json()['database'] == 'veritos_crm_test'
-    r = cl.get('/api/import/report').json()
+    assert cl.get('/api/health').json() == {'status': 'ok'}
+    assert cl.get('/api/import/report').status_code == 401  # Stage 2: login required
+    from app.main import import_report
+    r = import_report(ctx=None)
     assert r['status'] == 'done' and r['rows_imported'] == 1633 and r['by_list'] == {'top600': 600, 'overflow': 1033}
 
 

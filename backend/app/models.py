@@ -145,3 +145,49 @@ class Email(Base):
     provider = Column(String(40))
     created_at = Column(DT, nullable=False, default=utcnow)
     updated_at = Column(DT, nullable=False, default=utcnow, onupdate=utcnow)
+
+
+class User(Base):
+    __tablename__ = 'users'
+    id = Column(Integer, primary_key=True)
+    email = Column(String(320), nullable=False, unique=True)  # stored lower-case
+    name = Column(String(200), nullable=False)
+    password_hash = Column(String(200), nullable=False)
+    role = Column(String(20), nullable=False)  # admin | manager | sales | viewer
+    is_active = Column(Boolean, nullable=False, default=True)
+    must_change_password = Column(Boolean, nullable=False, default=True)
+    failed_logins = Column(Integer, nullable=False, default=0)
+    locked_until = Column(DT)
+    last_login_at = Column(DT)
+    created_at = Column(DT, nullable=False, default=utcnow)
+    updated_at = Column(DT, nullable=False, default=utcnow, onupdate=utcnow)
+
+
+class UserSession(Base):
+    __tablename__ = 'sessions'
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey('users.id'), nullable=False, index=True)
+    token_sha256 = Column(CHAR(64), nullable=False, unique=True)
+    csrf_token = Column(String(64), nullable=False)
+    created_at = Column(DT, nullable=False, default=utcnow)
+    last_seen_at = Column(DT, nullable=False, default=utcnow)
+    expires_at = Column(DT, nullable=False)
+    revoked_at = Column(DT)
+    ip = Column(String(64))
+    user_agent = Column(String(400))
+
+
+class AuditLog(Base):
+    """Append-only: UPDATE and DELETE are blocked by triggers (migration 0002)."""
+    __tablename__ = 'audit_log'
+    id = Column(Integer, primary_key=True)
+    at = Column(DT, nullable=False, default=utcnow, index=True)
+    user_id = Column(Integer, ForeignKey('users.id'), index=True)
+    action = Column(String(60), nullable=False, index=True)
+    entity_type = Column(String(40))
+    entity_id = Column(String(64))
+    before_json = Column(Text)
+    after_json = Column(Text)
+    ip = Column(String(64))
+    user_agent = Column(String(400))
+    request_id = Column(String(36))

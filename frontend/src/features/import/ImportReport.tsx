@@ -8,6 +8,7 @@ import {VStack} from '@astryxdesign/core/Stack';
 import {StatusDot} from '@astryxdesign/core/StatusDot';
 import {Table} from '@astryxdesign/core/Table';
 import {Heading, Text} from '@astryxdesign/core/Text';
+import {ErrorState} from '../../app/states';
 import {formatTime, getJson, num} from '../../lib/api';
 
 type Report = {
@@ -45,9 +46,9 @@ function Block({title, data, a, b}: {title: string; data: Row[]; a: string; b: s
 
 export default function ImportReport() {
   const [r, setR] = useState<Report | null>(null);
-  const [err, setErr] = useState('');
-  useEffect(() => { getJson<Report>('/api/import/report').then(setR).catch((e: Error) => setErr(e.message)); }, []);
-  if (err) return <Banner status="error" title="Could not load the import report" description={err} />;
+  const [err, setErr] = useState<unknown>(null);
+  useEffect(() => { getJson<Report>('/api/import/report').then(setR).catch(setErr); }, []);
+  if (err) return <ErrorState error={err} title="Could not load the import report" />;
   if (!r) return <Spinner label="Loading import report" />;
   if (r.status === 'not_imported') return <Banner status="info" title="No import has run yet" />;
   const ok = r.status === 'done' && r.problems.length === 0 && r.source_checksum_before === r.source_checksum_after;

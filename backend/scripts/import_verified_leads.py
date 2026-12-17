@@ -5,7 +5,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app import config, backup, importer
 
-target, source = config.env('DATABASE_URL'), config.env('SOURCE_DATABASE_URL')
+target, source = config.env('MIGRATION_DATABASE_URL'), config.env('SOURCE_DATABASE_URL')
 before = [backup.dump(source, 'before-import'), backup.dump(target, 'before-import')]
 rep = importer.run_import(target, source, ' | '.join(before), lambda: backup.dump(target, 'after-import'))
 out = config.ROOT / 'docs' / 'import_report.json'
