@@ -26,8 +26,9 @@ def snapshot(u: User) -> dict:
     return {f: (getattr(u, f).isoformat() + 'Z' if f == 'locked_until' and getattr(u, f) else getattr(u, f)) for f in USER_FIELDS}
 
 
-def safe_email(e: str) -> str:
-    return e[:254] if '@' in e else '(not an email)'
+def safe_email(user) -> str:
+    # Only a matched account's stored email is ever logged: free text typed into the email box (e.g. a password) never is.
+    return user.email if user else '(no matching account)'
 
 
 def audit(s: Session, request: Request, user_id, action, entity_type=None, entity_id=None, before=None, after=None):

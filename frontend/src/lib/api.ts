@@ -71,10 +71,12 @@ export function errorMessage(e: unknown): string {
   return 'Could not reach the server. Check your connection and try again.';
 }
 
-/** Formats an ISO UTC time in the viewer's time zone and names the zone. */
-export function formatTime(iso: string | null): string {
+/** Formats an ISO UTC time in the viewer's time zone and names the zone. `short` drops the year when it is the current one. */
+export function formatTime(iso: string | null, short = false): string {
   if (!iso) return 'Not recorded';
-  return new Intl.DateTimeFormat(undefined, {year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short'}).format(new Date(iso));
+  const d = new Date(iso);
+  const year = short && d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric';
+  return new Intl.DateTimeFormat(undefined, {year, month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short'}).format(d);
 }
 
 export const num = (n: number | undefined) => (n ?? 0).toLocaleString();

@@ -5,12 +5,14 @@ import {DateRangeInput, type DateRange} from '@astryxdesign/core/DateRangeInput'
 import {Drawer} from '@astryxdesign/core/Drawer';
 import {EmptyState} from '@astryxdesign/core/EmptyState';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
+import {List, ListItem} from '@astryxdesign/core/List';
 import {MetadataList, MetadataListItem} from '@astryxdesign/core/MetadataList';
 import {Pagination} from '@astryxdesign/core/Pagination';
 import {Spinner} from '@astryxdesign/core/Spinner';
 import {Table, pixel, proportional, type TableColumn} from '@astryxdesign/core/Table';
 import {Heading, Text} from '@astryxdesign/core/Text';
 import {TextInput} from '@astryxdesign/core/TextInput';
+import {useIsNarrow} from '../../app/responsive';
 import {ErrorState} from '../../app/states';
 import {formatTime, num, request} from '../../lib/api';
 
@@ -56,6 +58,7 @@ export default function AuditPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [reloadKey, setReloadKey] = useState(0);
   const [open, setOpen] = useState<Entry | null>(null);
+  const isNarrow = useIsNarrow();
 
   useEffect(() => {
     let live = true;
@@ -70,19 +73,22 @@ export default function AuditPage() {
     return () => { live = false; clearTimeout(t); };
   }, [action, range, page, reloadKey]);
 
+  const filtered = action.trim() !== '' || range !== null;
+  const details = (e: Entry) => <Button label={`Details for ${e.action} at ${formatTime(e.at)}`} variant="secondary" size="sm" onClick={() => setOpen(e)}>View</Button>;
+  const empty = <EmptyState title={filtered ? 'No entries match these filters' : 'No audit entries yet'} description={filtered ? 'Try a shorter action text or a wider date range.' : undefined} isCompact />;
+
   const columns: TableColumn<Entry>[] = [
-    {key: 'at', header: 'Time', width: pixel(200), renderCell: e => <Text>{formatTime(e.at)}</Text>},
+    {key: 'at', header: 'Time', width: pixel(200), renderCell: e => <Text>{formatTime(e.at, true)}</Text>},
     {key: 'action', header: 'Action', width: proportional(1), renderCell: e => <Text weight="bold" maxLines={1}>{e.action}</Text>},
     {key: 'user', header: 'User', width: proportional(1), renderCell: e => <Text color="secondary" maxLines={1}>{who(e)}</Text>},
     {key: 'entity', header: 'Record', width: pixel(140), renderCell: e => <Text maxLines={1}>{entity(e)}</Text>},
     {key: 'ip', header: 'IP address', width: pixel(140), renderCell: e => <Text type="supporting">{e.ip ?? 'Not recorded'}</Text>},
     {
       key: 'details', header: 'Details', width: pixel(104),
-      renderCell: e => <Button label={`Details for ${e.action} at ${formatTime(e.at)}`} variant="secondary" size="sm" onClick={() => setOpen(e)}>View</Button>,
+      renderCell: e => details(e),
     },
   ];
 
-  const filtered = action.trim() !== '' || range !== null;
 
   return (
     <VStack gap={6}>
@@ -106,10 +112,22 @@ export default function AuditPage() {
             <Text type="supporting">{num(data.total)} {data.total === 1 ? 'entry' : 'entries'}{filtered ? ' match the filters' : ''}</Text>
             {isLoading && <Spinner size="sm" label="Updating" />}
           </HStack>
-          <Table<Entry>
-            data={data.items} columns={columns} idKey="id" density="compact" dividers="rows" textOverflow="truncate" hasHover
-            emptyState={<EmptyState title={filtered ? 'No entries match these filters' : 'No audit entries yet'} description={filtered ? 'Try a shorter action text or a wider date range.' : undefined} isCompact />}
-          />
+          {!isNarrow ? (
+            <Table<Entry>
+              data={data.items} columns={columns} idKey="id" density="compact" dividers="rows" textOverflow="truncate" hasHover emptyState={empty}
+            />
+          ) : data.items.length === 0 ? empty : (
+            <List hasDividers>
+              {data.items.map(e => (
+                <ListItem
+                  key={e.id} itemKey={e.id} align="start"
+                  label={<Text weight="bold">{e.action}</Text>}
+                  description={<VStack gap={0.5}><Text type="supporting">{formatTime(e.at, true)}</Text><Text type="supporting">{who(e)}</Text></VStack>}
+                  endContent={details(e)}
+                />
+              ))}
+            </List>
+          )}
           {data.total > PAGE_SIZE && <Pagination page={page} onChange={setPage} totalItems={data.total} pageSize={PAGE_SIZE} label="Audit log pages" />}
         </VStack>
       )}

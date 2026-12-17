@@ -26,7 +26,7 @@ def record_failure(request: Request, user: User | None, email: str):
     """Own transactions: survives the 401. Atomic counter. Attempts on a locked account do not extend the lock."""
     security.ip_limiter.fail(request.client.host if request.client else '?')
     audit_now(request, user.id if user else None, 'auth.login_failed', entity_type='user', entity_id=user.id if user else None,
-              after={'email': safe_email(email)})
+              after={'email': safe_email(user)})
     if not user or not user.is_active or (user.locked_until and user.locked_until > utcnow()):
         return
     from . import db

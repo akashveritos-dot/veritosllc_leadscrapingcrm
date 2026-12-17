@@ -3,7 +3,7 @@ and never appears in code, logs, shell history or the audit log.
   python scripts/create_admin.py                 # refuses if an active admin already exists
   python scripts/create_admin.py --force         # add another admin anyway
   python scripts/create_admin.py --unlock EMAIL  # clear a lockout when no admin can log in"""
-import getpass, sys
+import getpass, json, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app import db, security
@@ -12,7 +12,7 @@ from app.models import AuditLog, User
 
 def cli_audit(s, action, u):
     s.add(AuditLog(user_id=None, action=action, entity_type='user', entity_id=str(u.id), user_agent='cli:create_admin.py',
-                   after_json=f'{{"email": "{u.email}", "role": "{u.role}"}}'))
+                   after_json=json.dumps({'email': u.email, 'role': u.role})))
 
 
 def main(argv):

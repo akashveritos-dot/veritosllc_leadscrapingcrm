@@ -24,6 +24,7 @@
   },
   "devDependencies": {
     "@astryxdesign/cli": "0.7.28",
+    "@playwright/test": "1.58.2",
     "@stylexjs/unplugin": "0.19.2",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",

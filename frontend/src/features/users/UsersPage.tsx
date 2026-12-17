@@ -7,6 +7,7 @@ import {Dialog, DialogHeader} from '@astryxdesign/core/Dialog';
 import {DropdownMenu} from '@astryxdesign/core/DropdownMenu';
 import {Icon} from '@astryxdesign/core/Icon';
 import {HStack, StackItem, VStack} from '@astryxdesign/core/Layout';
+import {List, ListItem} from '@astryxdesign/core/List';
 import {Selector} from '@astryxdesign/core/Selector';
 import {Spinner} from '@astryxdesign/core/Spinner';
 import {StatusDot} from '@astryxdesign/core/StatusDot';
@@ -17,6 +18,7 @@ import {useToast} from '@astryxdesign/core/Toast';
 import {VisuallyHidden} from '@astryxdesign/core/VisuallyHidden';
 import {EllipsisHorizontalIcon, KeyIcon, LockOpenIcon, NoSymbolIcon, CheckCircleIcon, UserPlusIcon, ShieldCheckIcon} from '@heroicons/react/24/outline';
 import {ROLE_LABEL, useAuth, type Role} from '../../app/auth';
+import {useIsNarrow} from '../../app/responsive';
 import {ErrorState} from '../../app/states';
 import {errorMessage, formatTime, request} from '../../lib/api';
 
@@ -112,6 +114,7 @@ export default function UsersPage() {
   const [secret, setSecret] = useState<Secret | null>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [isBusy, setIsBusy] = useState(false);
+  const isNarrow = useIsNarrow();
 
   const load = useCallback(() => {
     setLoadError(null);
@@ -150,76 +153,74 @@ export default function UsersPage() {
   if (loadError) return <ErrorState error={loadError} title="Could not load users" onRetry={load} />;
   if (!users) return <Spinner label="Loading users" />;
 
-  const columns: TableColumn<UserRow>[] = [
-    {
-      key: 'name', header: 'Name', width: proportional(1),
-      renderCell: u => <Text maxLines={1}>{u.name}{u.id === me?.id ? ' (you)' : ''}</Text>,
-    },
-    {key: 'email', header: 'Email', width: proportional(1), renderCell: u => <Text color="secondary" maxLines={1}>{u.email}</Text>},
-    {key: 'role', header: 'Role', width: pixel(128), renderCell: u => <Text>{ROLE_LABEL[u.role]}</Text>},
-    {
-      key: 'status', header: 'Status', width: pixel(176),
-      renderCell: u => {
-        const s = STATUS[userStatus(u)];
-        return (
-          <VStack gap={0.5}>
-            <HStack gap={2} vAlign="center"><StatusDot variant={s.dot} label={s.label} /><Text>{s.label}</Text></HStack>
-            {u.must_change_password && <Text type="supporting">Must change password</Text>}
-          </VStack>
-        );
-      },
-    },
-    {key: 'last_login_at', header: 'Last sign-in', width: pixel(200), renderCell: u => <Text type="supporting">{u.last_login_at ? formatTime(u.last_login_at) : 'Never'}</Text>},
-    {
-      key: 'actions', header: <VisuallyHidden>Actions</VisuallyHidden>, width: pixel(56),
-      renderCell: u => {
-        const self = u.id === me?.id;
-        const selfNote = self ? 'Not available for your own account' : undefined;
-        return (
-          <DropdownMenu
-            button={{label: `Actions for ${u.name}`, variant: 'ghost', size: 'sm', icon: <Icon icon={EllipsisHorizontalIcon} size="sm" />, isIconOnly: true}}
-            hasChevron={false}
-            alignment="end"
-            items={[
-              {
-                label: 'Change role', icon: ShieldCheckIcon, isDisabled: self, description: selfNote,
-                items: ROLES.filter(r => r !== u.role).map(r => ({
-                  label: ROLE_LABEL[r],
-                  onClick: () => setConfirm({
-                    title: `Change ${u.name}'s role to ${ROLE_LABEL[r]}?`,
-                    description: 'Their access changes on their next request.',
-                    actionLabel: 'Change role',
-                    run: () => patch(u, {role: r}, `${u.name} is now ${ROLE_LABEL[r]}.`),
-                  }),
-                })),
-              },
-              ...(userStatus(u) === 'locked' ? [{label: 'Unlock', icon: LockOpenIcon, onClick: () => void patch(u, {unlock: true}, `${u.name} is unlocked.`)}] : []),
-              {
-                label: 'Reset password', icon: KeyIcon,
+  const menu = (u: UserRow) => {
+    const self = u.id === me?.id;
+    const selfNote = self ? 'Not available for your own account' : undefined;
+    return (
+      <DropdownMenu
+        button={{label: `Actions for ${u.name}`, variant: 'ghost', size: 'sm', icon: <Icon icon={EllipsisHorizontalIcon} size="sm" />, isIconOnly: true}}
+        hasChevron={false}
+        alignment="end"
+        items={[
+          {
+            label: 'Change role', icon: ShieldCheckIcon, isDisabled: self, description: selfNote,
+            items: ROLES.filter(r => r !== u.role).map(r => ({
+              label: ROLE_LABEL[r],
+              onClick: () => setConfirm({
+                title: `Change ${u.name}'s role to ${ROLE_LABEL[r]}?`,
+                description: 'Their access changes on their next request.',
+                actionLabel: 'Change role',
+                run: () => patch(u, {role: r}, `${u.name} is now ${ROLE_LABEL[r]}.`),
+              }),
+            })),
+          },
+          ...(userStatus(u) === 'locked' ? [{label: 'Unlock', icon: LockOpenIcon, onClick: () => void patch(u, {unlock: true}, `${u.name} is unlocked.`)}] : []),
+          {
+            label: 'Reset password', icon: KeyIcon,
+            onClick: () => setConfirm({
+              title: `Reset ${u.name}'s password?`,
+              description: 'Their current password stops working and all their sessions are signed out. You will see a temporary password once.',
+              actionLabel: 'Reset password',
+              run: () => resetPassword(u),
+            }),
+          },
+          {type: 'divider' as const},
+          u.is_active
+            ? {
+                label: 'Disable account', icon: NoSymbolIcon, variant: 'destructive' as const, isDisabled: self, description: selfNote,
                 onClick: () => setConfirm({
-                  title: `Reset ${u.name}'s password?`,
-                  description: 'Their current password stops working and all their sessions are signed out. You will see a temporary password once.',
-                  actionLabel: 'Reset password',
-                  run: () => resetPassword(u),
+                  title: `Disable ${u.name}?`,
+                  description: 'They are signed out at once and cannot sign in until enabled again. Their history is kept.',
+                  actionLabel: 'Disable', isDestructive: true,
+                  run: () => patch(u, {is_active: false}, `${u.name} is disabled.`),
                 }),
-              },
-              {type: 'divider' as const},
-              u.is_active
-                ? {
-                    label: 'Disable account', icon: NoSymbolIcon, variant: 'destructive' as const, isDisabled: self, description: selfNote,
-                    onClick: () => setConfirm({
-                      title: `Disable ${u.name}?`,
-                      description: 'They are signed out at once and cannot sign in until enabled again. Their history is kept.',
-                      actionLabel: 'Disable', isDestructive: true,
-                      run: () => patch(u, {is_active: false}, `${u.name} is disabled.`),
-                    }),
-                  }
-                : {label: 'Enable account', icon: CheckCircleIcon, onClick: () => void patch(u, {is_active: true}, `${u.name} is enabled.`)},
-            ]}
-          />
-        );
-      },
-    },
+              }
+            : {label: 'Enable account', icon: CheckCircleIcon, onClick: () => void patch(u, {is_active: true}, `${u.name} is enabled.`)},
+        ]}
+      />
+    );
+  };
+
+  const status = (u: UserRow) => {
+    const s = STATUS[userStatus(u)];
+    return (
+      <VStack gap={0.5}>
+        <HStack gap={2} vAlign="center"><StatusDot variant={s.dot} label={s.label} /><Text>{s.label}</Text></HStack>
+        {u.must_change_password && <Text type="supporting">Must change password</Text>}
+      </VStack>
+    );
+  };
+
+  const name = (u: UserRow) => `${u.name}${u.id === me?.id ? ' (you)' : ''}`;
+  const lastLogin = (u: UserRow) => (u.last_login_at ? formatTime(u.last_login_at, true) : 'Never');
+
+  const columns: TableColumn<UserRow>[] = [
+    {key: 'name', header: 'Name', width: proportional(1, {minWidth: 140}), renderCell: u => <Text maxLines={1}>{name(u)}</Text>},
+    {key: 'email', header: 'Email', width: proportional(1.4, {minWidth: 180}), renderCell: u => <Text color="secondary" maxLines={1}>{u.email}</Text>},
+    {key: 'role', header: 'Role', width: pixel(128), renderCell: u => <Text>{ROLE_LABEL[u.role]}</Text>},
+    {key: 'status', header: 'Status', width: pixel(184), renderCell: status},
+    {key: 'last_login_at', header: 'Last sign-in', width: pixel(216), renderCell: u => <Text type="supporting">{lastLogin(u)}</Text>},
+    {key: 'actions', header: <VisuallyHidden>Actions</VisuallyHidden>, width: pixel(72), align: 'end', renderCell: menu},
   ];
 
   return (
@@ -233,7 +234,26 @@ export default function UsersPage() {
         </StackItem>
         <Button label="Create user" variant="primary" icon={<Icon icon={UserPlusIcon} />} onClick={() => setIsCreating(true)} />
       </HStack>
-      <Table<UserRow> data={users} columns={columns} idKey="id" dividers="rows" textOverflow="truncate" hasHover />
+      {isNarrow ? (
+        <List hasDividers>
+          {users.map(u => (
+            <ListItem
+              key={u.id} itemKey={u.id} align="start"
+              label={<Text weight="bold">{name(u)}</Text>}
+              description={
+                <VStack gap={1}>
+                  <Text type="supporting">{u.email}</Text>
+                  <Text type="supporting">{ROLE_LABEL[u.role]} · Last sign-in: {lastLogin(u)}</Text>
+                  {status(u)}
+                </VStack>
+              }
+              endContent={menu(u)}
+            />
+          ))}
+        </List>
+      ) : (
+        <Table<UserRow> data={users} columns={columns} idKey="id" dividers="rows" hasHover />
+      )}
       <CreateUserDialog isOpen={isCreating} onClose={() => setIsCreating(false)} onCreated={s => { setSecret(s); load(); }} />
       <SecretDialog secret={secret} onClose={() => setSecret(null)} />
       <AlertDialog

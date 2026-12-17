@@ -23,7 +23,7 @@ export function AuthFrame({title, subtitle, children}: {title: string; subtitle:
         <Card padding={8} width="100%">
           <VStack gap={4} hAlign="stretch">
             <VStack gap={1} hAlign="center">
-              <Heading level={2} accessibilityLevel={1}>{title}</Heading>
+              <Heading level={1}>{title}</Heading>
               <Text type="body" color="secondary" size="sm">{subtitle}</Text>
             </VStack>
             {children}

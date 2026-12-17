@@ -135,6 +135,10 @@ def test_ip_rate_limit(app):
 def test_failed_email_that_looks_like_password_is_not_stored(app):
     client(app).post('/api/auth/login', json={'email': 'MySecretPass123!', 'password': 'x'}, headers=ORIGIN)
     assert 'MySecretPass123' not in json.dumps([dict(r) for r in audit_rows('auth.login_failed')], default=str)
+    # a password containing '@' typed into the email box is not stored either; unknown accounts are logged generically
+    client(app).post('/api/auth/login', json={'email': 'Hunter2@Secret!pw', 'password': 'x'}, headers=ORIGIN)
+    dump = json.dumps([dict(r) for r in audit_rows('auth.login_failed')], default=str)
+    assert 'Hunter2' not in dump and 'hunter2' not in dump and '(no matching account)' in dump
 
 
 # --- sessions ---------------------------------------------------------------------------------------------------------
@@ -359,7 +363,11 @@ def test_real_app_db_user_is_restricted():
         assert c.execute(text('SELECT COUNT(*) FROM imported_leads')).scalar() == 1633
         for q in ('UPDATE audit_log SET action=action WHERE 1=0', 'DELETE FROM audit_log WHERE 1=0', 'UPDATE imported_leads SET score=score WHERE 1=0',
                   'TRUNCATE TABLE audit_log', 'DROP TRIGGER audit_log_no_update', 'ALTER TABLE users ADD COLUMN x INT', 'DROP TABLE leads',
-                  'SELECT COUNT(*) FROM crm_veritosllc_leads.florida_leads'):
+                  'SELECT COUNT(*) FROM crm_veritosllc_leads.florida_leads',
+                  *[f'{verb} {t} {tail}' for t in ('companies', 'contacts', 'leads', 'emails', 'sources', 'discoveries', 'field_provenance',
+                                                   'imported_leads', 'import_runs')
+                    for verb, tail in (('UPDATE', 'SET id=id WHERE 1=0'), ('DELETE FROM', 'WHERE 1=0'),
+                                       ('INSERT INTO', 'SELECT * FROM ' + t + ' WHERE 1=0'))]):
             with pytest.raises((OperationalError, ProgrammingError)):
                 c.execute(text(q))
             c.rollback()

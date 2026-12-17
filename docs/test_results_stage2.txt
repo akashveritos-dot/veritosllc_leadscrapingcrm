@@ -1,0 +1,9 @@
+Stage 2 test run 2026-12-17T20:48:05Z
+== backend
+...........................................                              [100%]
+43 passed in 35.34s
+== frontend unit
+ Test Files  3 passed (3)
+      Tests  14 passed (14)
+== browser e2e
+  8 passed (27.6s)
