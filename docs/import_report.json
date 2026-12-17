@@ -1,0 +1,53 @@
+{
+ "rows_read": 1633,
+ "counts": {
+  "imported_leads": 1633,
+  "companies": 1633,
+  "contacts": 3172,
+  "leads": 1633,
+  "emails": 776,
+  "discoveries": 1633,
+  "sources": 3066,
+  "field_provenance": 12913
+ },
+ "problems": [],
+ "checksum_before": "886054183",
+ "checksum_after": "886054183",
+ "duplicates": {
+  "normalized name": 0,
+  "phone": 0,
+  "website domain": 0,
+  "email address": 0
+ },
+ "duplicate_groups": {
+  "phone": {},
+  "website domain": {},
+  "email address": {}
+ },
+ "stats": {
+  "strength": {
+   "Very Strong": 111,
+   "Strong": 665,
+   "Moderate": 749,
+   "Weak": 105,
+   "Very Weak": 3
+  },
+  "lists": {
+   "Leads": 600,
+   "Overflow": 1033
+  },
+  "with_website": 1433,
+  "no_website": 200,
+  "with_email": 1449,
+  "with_named_person": 1316,
+  "officer_unconfirmed": 1158,
+  "email_drafts": 776,
+  "sources": {
+   "dot": 1259,
+   "osm": 374
+  },
+  "batch_timestamps": 1633
+ },
+ "backup_before": "C:\\Users\\aktha\\Downloads\\Web scraping\\veritos-crm\\backups\\20261218-012824_before-import_crm_veritosllc_leads.sql | C:\\Users\\aktha\\Downloads\\Web scraping\\veritos-crm\\backups\\20261218-012824_before-import_veritos_crm.sql",
+ "backup_after": "C:\\Users\\aktha\\Downloads\\Web scraping\\veritos-crm\\backups\\20261218-012844_after-import_veritos_crm.sql"
+}

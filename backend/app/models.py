@@ -1,0 +1,147 @@
+"""Stage 1 tables. All datetimes are UTC (naive DATETIME(6), UTC by convention, enforced in code).
+time_precision: 'exact' | 'batch' (save time of a collection batch) | 'unknown'."""
+from datetime import datetime, timezone
+from sqlalchemy import (Boolean, CHAR, Column, ForeignKey, Integer, String, Text, Index)
+from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy.dialects.mysql import DATETIME
+
+
+def utcnow():
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+DT = DATETIME(fsp=6)
+
+
+class ImportRun(Base):
+    __tablename__ = 'import_runs'
+    id = Column(Integer, primary_key=True)
+    source = Column(String(200), nullable=False)
+    source_checksum_before = Column(String(40))
+    source_checksum_after = Column(String(40))
+    rows_read = Column(Integer)
+    rows_imported = Column(Integer)
+    status = Column(String(20), nullable=False)  # running | done | failed
+    backup_before = Column(Text)
+    backup_after = Column(Text)
+    report_json = Column(Text)
+    started_at = Column(DT, nullable=False, default=utcnow)
+    finished_at = Column(DT)
+
+
+class ImportedLead(Base):
+    """Verbatim, read-only copy of crm_veritosllc_leads.florida_leads. id = original id.
+    UPDATE and DELETE are blocked by database triggers (see migration 0001)."""
+    __tablename__ = 'imported_leads'
+    id = Column(Integer, primary_key=True, autoincrement=False)
+    tab = Column(Text); keyword = Column(Text); company = Column(Text); score = Column(Integer)
+    strength = Column(Text); why_score = Column(Text); founder_owner = Column(Text); email = Column(Text)
+    phone = Column(Text); website = Column(Text); maps_url = Column(Text); location = Column(Text)
+    what_they_may_need = Column(Text); email_draft = Column(Text); first_found_ist = Column(Text)
+    last_researched_ist = Column(Text); original_search = Column(Text); source_url = Column(Text); data_notes = Column(Text)
+    row_sha256 = Column(CHAR(64), nullable=False)
+    import_run_id = Column(Integer, ForeignKey('import_runs.id'), nullable=False)
+    imported_at = Column(DT, nullable=False, default=utcnow)
+
+
+class Source(Base):
+    __tablename__ = 'sources'
+    id = Column(Integer, primary_key=True)
+    kind = Column(String(20), nullable=False)  # dot | osm | website | sheet | sunbiz | manual
+    url = Column(Text)
+    ref_id = Column(String(100))
+    label = Column(Text)
+    collected_at = Column(DT)
+    time_precision = Column(String(10), nullable=False, default='unknown')
+    import_id = Column(Integer, ForeignKey('imported_leads.id'))
+
+
+class Company(Base):
+    __tablename__ = 'companies'
+    id = Column(Integer, primary_key=True)
+    import_id = Column(Integer, ForeignKey('imported_leads.id'), unique=True)
+    name = Column(String(300), nullable=False)
+    dedupe_key = Column(String(300), nullable=False, unique=True)
+    industry = Column(String(200))
+    website = Column(String(500))
+    website_status = Column(String(20), nullable=False)  # checked | none_found
+    phone = Column(String(40))
+    address = Column(Text)
+    street = Column(String(300)); city = Column(String(120)); state = Column(String(2)); zip = Column(String(10))
+    maps_url = Column(Text)
+    vehicles = Column(Integer); drivers = Column(Integer)
+    employee_count = Column(Integer)  # not known for imported records
+    created_at = Column(DT, nullable=False, default=utcnow)
+    updated_at = Column(DT, nullable=False, default=utcnow, onupdate=utcnow)
+
+
+class Contact(Base):
+    __tablename__ = 'contacts'
+    id = Column(Integer, primary_key=True)
+    company_id = Column(Integer, ForeignKey('companies.id'), nullable=False, index=True)
+    import_id = Column(Integer, ForeignKey('imported_leads.id'))
+    name = Column(String(200)); title = Column(String(200))
+    email = Column(String(320))
+    email_status = Column(String(20))  # unverified | valid | invalid | bounced (NULL when no email)
+    is_decision_maker = Column(Boolean, nullable=False, default=False)
+    role_confirmed = Column(Boolean, nullable=False, default=False)
+    source_id = Column(Integer, ForeignKey('sources.id'))
+    created_at = Column(DT, nullable=False, default=utcnow)
+
+
+class Discovery(Base):
+    __tablename__ = 'discoveries'
+    id = Column(Integer, primary_key=True)
+    company_id = Column(Integer, ForeignKey('companies.id'), nullable=False, index=True)
+    import_id = Column(Integer, ForeignKey('imported_leads.id'))
+    keyword = Column(String(200)); search_query = Column(Text); location = Column(Text)
+    source_id = Column(Integer, ForeignKey('sources.id'))
+    discovered_at = Column(DT)
+    time_precision = Column(String(10), nullable=False, default='unknown')
+
+
+class FieldProvenance(Base):
+    __tablename__ = 'field_provenance'
+    id = Column(Integer, primary_key=True)
+    entity_type = Column(String(30), nullable=False)
+    entity_id = Column(Integer, nullable=False)
+    field = Column(String(60), nullable=False)
+    value = Column(Text)
+    status = Column(String(15), nullable=False)  # verified | public | estimated | ai_inferred | missing | outdated
+    source_id = Column(Integer, ForeignKey('sources.id'))
+    collected_at = Column(DT)
+    time_precision = Column(String(10), nullable=False, default='unknown')
+    __table_args__ = (Index('ix_prov_entity', 'entity_type', 'entity_id'),)
+
+
+class Lead(Base):
+    __tablename__ = 'leads'
+    id = Column(Integer, primary_key=True)
+    company_id = Column(Integer, ForeignKey('companies.id'), nullable=False, unique=True)
+    import_id = Column(Integer, ForeignKey('imported_leads.id'), unique=True)
+    list_name = Column(String(20))  # top600 | overflow
+    score = Column(Integer); strength = Column(String(20))
+    score_breakdown_json = Column(Text)
+    score_source = Column(String(30))  # imported_baseline: never auto-rescored
+    research_notes = Column(Text); data_notes = Column(Text)
+    research_status = Column(String(20), nullable=False, default='researched')
+    first_found_at = Column(DT); first_found_precision = Column(String(10), nullable=False, default='unknown')
+    last_researched_at = Column(DT); last_researched_precision = Column(String(10), nullable=False, default='unknown')
+    created_at = Column(DT, nullable=False, default=utcnow)
+
+
+class Email(Base):
+    __tablename__ = 'emails'
+    id = Column(Integer, primary_key=True)
+    lead_id = Column(Integer, ForeignKey('leads.id'), nullable=False, index=True)
+    import_id = Column(Integer, ForeignKey('imported_leads.id'))
+    to_email = Column(String(320))
+    subject = Column(Text); body = Column(Text)
+    mode = Column(String(30)); status = Column(String(20), nullable=False)  # draft (imported) .. sent
+    provider = Column(String(40))
+    created_at = Column(DT, nullable=False, default=utcnow)
+    updated_at = Column(DT, nullable=False, default=utcnow, onupdate=utcnow)

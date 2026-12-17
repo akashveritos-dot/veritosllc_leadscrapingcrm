@@ -1,0 +1,13 @@
+tests/test_import.py::test_unit_helpers PASSED                           [  9%]
+tests/test_import.py::test_all_rows_imported_and_verified PASSED         [ 18%]
+tests/test_import.py::test_field_level_match_independent PASSED          [ 27%]
+tests/test_import.py::test_original_ids_scores_and_drafts_preserved PASSED [ 36%]
+tests/test_import.py::test_imported_baseline_is_read_only PASSED         [ 45%]
+tests/test_import.py::test_second_import_refused PASSED                  [ 54%]
+tests/test_import.py::test_source_table_unchanged PASSED                 [ 63%]
+tests/test_import.py::test_no_duplicates PASSED                          [ 72%]
+tests/test_import.py::test_timestamps_are_batch_not_exact PASSED         [ 81%]
+tests/test_import.py::test_api PASSED                                    [ 90%]
+tests/test_import.py::test_no_secrets_in_source PASSED                   [100%]
+============================= 11 passed in 25.75s =============================
+      Tests  2 passed (2)
