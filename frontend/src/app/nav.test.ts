@@ -5,11 +5,11 @@ const paths = (perms: string[]) => visibleNav(perms).flatMap(g => g.items.map(i 
 
 describe('visibleNav', () => {
   it('shows each page only with its permission', () => {
-    expect(paths(['leads.read', 'import.read', 'audit.read', 'users.manage'])).toEqual(['/import', '/users', '/audit']);
-    expect(paths(['leads.read', 'import.read', 'audit.read'])).toEqual(['/import', '/audit']);
+    expect(paths(['leads.read', 'import.read', 'audit.read', 'users.manage'])).toEqual(['/leads', '/import', '/users', '/audit']);
+    expect(paths(['leads.read', 'import.read', 'audit.read'])).toEqual(['/leads', '/import', '/audit']);
   });
   it('drops empty groups for roles without admin pages', () => {
-    expect(visibleNav(['leads.read'])).toEqual([]);
+    expect(visibleNav(['leads.read']).map(g => g.title)).toEqual(['Workspace']);
     expect(visibleNav([])).toEqual([]);
   });
 });

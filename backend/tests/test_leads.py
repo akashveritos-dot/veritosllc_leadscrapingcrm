@@ -196,6 +196,9 @@ def test_assignment_and_sales_scope(app):
     # filters see the work
     assert any(i['id'] == lead for i in s1.get('/api/leads', params={'assigned': 'me', 'page_size': 100}).json()['items'])
     assert m.get('/api/leads', params={'status': 'contacted'}).json()['total'] >= 1
+    acts = m.get(f'/api/leads/{lead}').json()['activity']
+    assigned = next(a for a in acts if a['action'] == 'lead.assigned')
+    assert assigned['before'] == {'assigned_to': None} and assigned['after']['assigned_to'] == {'id': uid('sales'), 'name': 'Lead Sales'}
     # unassign
     assert m.patch(f'/api/leads/{lead}/state', json={'assigned_to': None}).json()['assigned_to'] is None
     assert s1.patch(f'/api/leads/{lead}/state', json={'status': 'qualified'}).status_code == 403
@@ -210,6 +213,7 @@ def test_validation(app):
     assert m.post('/api/leads/5/notes', json={'body': '   '}).status_code == 422
     assert m.post('/api/leads/5/notes', json={'body': 'x' * 5001}).status_code == 422
     assert m.patch('/api/leads/999999/state', json={'status': 'contacted'}).status_code == 404
+    assert m.get('/api/leads', params={'city': ['x'] * 101}).status_code == 422
 
 
 def test_activity_audit_and_notes(app):
@@ -238,6 +242,20 @@ def test_concurrent_first_change_creates_one_state_row(app):
     [x.join() for x in t]
     assert codes == [200, 200]
     assert sql('SELECT COUNT(*) FROM lead_states WHERE lead_id=31').scalar() == 1
+
+
+def test_concurrent_changes_to_an_existing_row_do_not_deadlock(app):
+    import threading
+    a, m = login(app, 'admin'), login(app, 'manager')
+    assert a.patch('/api/leads/32/state', json={'status': 'contacted'}).status_code == 200  # the row now exists
+    codes = []
+    def hammer(c, st):
+        for i in range(10):
+            codes.append(c.patch('/api/leads/32/state', json={'status': st if i % 2 else 'new'}).status_code)
+    t = [threading.Thread(target=hammer, args=x) for x in ((a, 'follow_up'), (m, 'qualified'))]
+    [x.start() for x in t]
+    [x.join() for x in t]
+    assert codes == [200] * 20
 
 
 def test_imported_data_never_changes(app):

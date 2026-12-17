@@ -59,10 +59,10 @@ Query parameters, all optional:
 
 Response:
 ```json
-{"items":[{"id":5,"company":"Trucks and Parts of Tampa LLC","industry":"Trucking and logistics company",
+{"items":[{"id":5,"company":"Example Logistics LLC","industry":"Trucking and logistics company",
   "industry_group":"Transportation and logistics","city":"Tampa","score":88,"strength":"Very Strong","list_name":"top600",
-  "status":"new","assigned_to":{"id":3,"name":"Ann"}|null,"contact_name":"Marvin Smith"|null,"contact_title":"Owner"|null,
-  "email_status":"unverified"|"none","website_status":"checked"|"none_found","phone":"(813) 247-6637",
+  "status":"new","assigned_to":{"id":3,"name":"Ann"}|null,"contact_name":"Jane Doe"|null,"contact_title":"Owner"|null,
+  "email_status":"unverified"|"none","website_status":"checked"|"none_found","phone":"(555) 010-0000",
   "first_found_at":"2026-12-17T09:59:00Z","first_found_precision":"batch"}],
  "total":1633,"page":1,"page_size":25}
 ```

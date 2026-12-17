@@ -50,7 +50,7 @@ test('admin: import report, users, create user, audit log, logout', async ({page
 
 test('sales: no admin pages in nav, direct URLs show no access, API refuses', async ({page}, info) => {
   await signIn(page, 'e2e.sales@test.local');
-  await expect(page.getByText(/Welcome, E2E Sales/).first()).toBeVisible();
+  await expect(page).toHaveURL(/\/leads/);  // every role lands on the lead list
   await expect(page.getByRole('link', {name: 'Users'})).toHaveCount(0);
   await page.goto('/users');
   await expect(page.getByText(/don.t have access/i).first()).toBeVisible();

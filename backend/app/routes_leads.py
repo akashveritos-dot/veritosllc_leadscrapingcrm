@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import and_, asc, desc, exists, func, or_, select, text
 from sqlalchemy.orm import Session
 from .auth import Ctx, audit, get_db, require
+from .security import PERMISSIONS
 from .models import (AuditLog, Company, Contact, Discovery, Email, FieldProvenance, Lead, LeadNote, LeadState, Source, User, utcnow)
 
 router = APIRouter(prefix='/api/leads')
@@ -82,6 +83,8 @@ def list_leads(ctx: Ctx = Depends(require('leads.read')), s: Session = Depends(g
                min_score: int | None = Query(None, ge=0, le=100), max_score: int | None = Query(None, ge=0, le=100),
                sort: Literal['score', 'company', 'city', 'industry', 'first_found', 'status'] = 'score',
                dir: Literal['asc', 'desc'] = 'desc', page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=100)):
+    if any(len(v) > 100 for v in (group, industry, city, strength, status)):
+        raise HTTPException(422, 'too_many_filter_values')
     base = select(Lead.id).join(Company, Company.id == Lead.company_id).outerjoin(LeadState, LeadState.lead_id == Lead.id)
     w = []
     if q and q.strip():
@@ -89,7 +92,9 @@ def list_leads(ctx: Ctx = Depends(require('leads.read')), s: Session = Depends(g
         w.append(or_(Company.name.like(t), Company.city.like(t), Company.industry.like(t), Company.phone.like(t),
                      exists().where(Contact.company_id == Company.id, or_(Contact.name.like(t), Contact.email.like(t)))))
     if group:
-        w.append(Company.industry.in_(industries_in(s, group) or ['\0']))
+        found = industries_in(s, group)
+        match = Company.industry.in_([i for i in found if i is not None] or ['\0'])
+        w.append(or_(match, Company.industry.is_(None)) if None in found else match)
     if industry:
         w.append(Company.industry.in_(industry))
     if city:
@@ -176,14 +181,12 @@ def facets(ctx: Ctx = Depends(require('leads.read')), s: Session = Depends(get_d
 
 
 def can_edit(ctx: Ctx, st: LeadState | None) -> bool:
-    from .security import PERMISSIONS
     if ctx.user.role not in PERMISSIONS['leads.write']:
         return False
     return ctx.user.role != 'sales' or bool(st and st.assigned_to == ctx.user.id)  # sales: only their own leads
 
 
 def can_assign(ctx: Ctx) -> bool:
-    from .security import PERMISSIONS
     return ctx.user.role in PERMISSIONS['leads.assign']
 
 
@@ -225,6 +228,8 @@ def lead_detail(lead_id: int, ctx: Ctx = Depends(require('leads.read')), s: Sess
     acts = s.scalars(select(AuditLog).where(AuditLog.entity_type == 'lead', AuditLog.entity_id == str(lead_id),
                                             AuditLog.action.like('lead.%')).order_by(AuditLog.id.desc()).limit(200)).all()
     load = lambda j: json.loads(j) if j else None
+    # audit rows keep the raw user id; the timeline shows {id, name}
+    names = lambda d: {**d, 'assigned_to': uname(d['assigned_to'])} if isinstance(d, dict) and 'assigned_to' in d else d
     return {
         'id': lead.id, 'list_name': lead.list_name, 'score': lead.score, 'strength': lead.strength, 'score_source': lead.score_source,
         'score_breakdown': load(lead.score_breakdown_json) or [], 'research_notes': lead.research_notes, 'data_notes': lead.data_notes,
@@ -245,8 +250,8 @@ def lead_detail(lead_id: int, ctx: Ctx = Depends(require('leads.read')), s: Sess
         'emails': [{'id': e.id, 'to_email': e.to_email, 'subject': e.subject, 'body': e.body, 'mode': e.mode, 'status': e.status,
                     'created_at': iso(e.created_at)} for e in s.scalars(select(Email).where(Email.lead_id == lead_id).order_by(Email.id))],
         'notes': [{'id': n.id, 'body': n.body, 'created_at': iso(n.created_at), 'user': uname(n.user_id)} for n in notes],
-        'activity': [{'at': iso(a.at), 'action': a.action, 'user': uname(a.user_id), 'before': load(a.before_json),
-                      'after': load(a.after_json)} for a in acts],
+        'activity': [{'at': iso(a.at), 'action': a.action, 'user': uname(a.user_id), 'before': names(load(a.before_json)),
+                      'after': names(load(a.after_json))} for a in acts],
         'can': {'edit': can_edit(ctx, st), 'assign': can_assign(ctx)}}
 
 
@@ -257,8 +262,10 @@ class StateIn(BaseModel):
 
 
 def locked_state(s: Session, lead_id: int) -> LeadState:
-    # INSERT IGNORE + FOR UPDATE: creates the row once, then serialises concurrent changes to the same lead.
-    s.execute(text("INSERT IGNORE INTO lead_states (lead_id, status) VALUES (:id, 'new')"), {'id': lead_id})
+    # ON DUPLICATE KEY UPDATE takes the row's exclusive lock at once. INSERT IGNORE takes a shared one first,
+    # so two changes to the same lead deadlocked when both upgraded it.
+    s.execute(text("INSERT INTO lead_states (lead_id, status) VALUES (:id, 'new') ON DUPLICATE KEY UPDATE lead_id = lead_id"),
+              {'id': lead_id})
     return s.execute(select(LeadState).where(LeadState.lead_id == lead_id).with_for_update()).scalar_one()
 
 
@@ -269,9 +276,9 @@ def update_state(lead_id: int, body: StateIn, request: Request, ctx: Ctx = Depen
     sent = body.model_fields_set
     if not sent:
         raise HTTPException(422, 'nothing_to_change')
+    if ('assigned_to' in sent and not can_assign(ctx)) or ctx.user.role not in PERMISSIONS['leads.write']:
+        raise forbidden(request, ctx, lead_id)  # decided by role alone: refuse before taking any lock
     st = locked_state(s, lead_id)
-    if 'assigned_to' in sent and not can_assign(ctx):
-        raise forbidden(request, ctx, lead_id)
     if 'status' in sent and not (can_edit(ctx, st) or can_assign(ctx)):
         raise forbidden(request, ctx, lead_id)
     if body.status is None and 'status' in sent:

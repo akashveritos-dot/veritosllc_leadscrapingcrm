@@ -59,6 +59,8 @@ const MESSAGES: Record<string, string> = {
   password_change_required: 'Change your password to continue.',
   email_taken: 'A user with this email already exists.',
   last_admin: 'This is the last active administrator. Make another user an administrator first.',
+  not_found: 'This record does not exist. It may have been removed, or the link is wrong.',
+  invalid_assignee: 'That person cannot be assigned leads. Choose an active administrator, manager or sales user.',
   cannot_modify_self: "You can't change your own role or disable your own account.",
 };
 

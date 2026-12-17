@@ -18,6 +18,8 @@ import ChangePasswordPage from '../features/auth/ChangePasswordPage';
 import LoginPage from '../features/auth/LoginPage';
 import AuditPage from '../features/audit/AuditPage';
 import ImportReport from '../features/import/ImportReport';
+import LeadProfile from '../features/leads/LeadProfile';
+import LeadsPage from '../features/leads/LeadsPage';
 import UsersPage from '../features/users/UsersPage';
 import {AuthProvider, ROLE_LABEL, useAuth} from './auth';
 import {visibleNav} from './nav';
@@ -86,6 +88,8 @@ function Shell() {
       }>
       <Routes>
         <Route index element={<Home />} />
+        <Route path="/leads" element={<Guard perm="leads.read"><LeadsPage /></Guard>} />
+        <Route path="/leads/:id" element={<Guard perm="leads.read"><LeadProfile /></Guard>} />
         <Route path="/import" element={<Guard perm="import.read"><ImportReport /></Guard>} />
         <Route path="/users" element={<Guard perm="users.manage"><UsersPage /></Guard>} />
         <Route path="/audit" element={<Guard perm="audit.read"><AuditPage /></Guard>} />

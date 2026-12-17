@@ -8,3 +8,6 @@ dist/
 screenshots/*.tmp
 test-results/
 playwright-report/
+
+# screenshots that show real lead contact data (public repository)
+docs/screenshots/stage3-*
